@@ -1,0 +1,71 @@
+name: Build Blender with Cycles Vulkan backend
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  BLENDER_COMMIT: 3744940972df435f7006b3df368e88069c03c223
+  CYCLES_VULKAN_COMMIT: 66b1f760b944006be87474daa5535b632c8f94e0
+  THORVG_VERSION: 1.0.3
+
+jobs:
+  portable-tarball:
+    name: Portable distribution tarball
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git curl cmake ninja mold meson python \
+            llvm clang eigen boost glslang vulkan-headers vulkan-icd-loader shaderc spirv-tools \
+            alembic embree expat ffmpeg fftw fmt freetype2 glew imath libharu \
+            libjpeg-turbo libpng libspnav libtiff libwebp libx11 libxfixes libxi \
+            libxkbcommon libxrender libxxf86vm manifold materialx onetbb openal \
+            opencolorio openexr openimagedenoise openimageio openjpeg2 openpgl \
+            openshadinglanguage opensubdiv openvdb potrace pugixml pystring usd \
+            wayland-protocols yaml-cpp mesa \
+            libpulse jack2 pipewire ffmpeg
+
+      - name: Prepare sources (pinned Blender + Vulkan patch + LFS assets + ThorVG)
+        run: |
+          mkdir -p src
+          curl -sSL -o "src/blender-${BLENDER_COMMIT}.tar.gz" \
+            "https://github.com/blender/blender/archive/${BLENDER_COMMIT}.tar.gz"
+          tar -xzf "src/blender-${BLENDER_COMMIT}.tar.gz" -C src
+          (cd "src/blender-${BLENDER_COMMIT}" && patch -Np1 -i "$GITHUB_WORKSPACE/cycles-vulkan.patch")
+          bash lfs-fetch.sh "src/blender-${BLENDER_COMMIT}"
+
+          curl -sSL -o "src/thorvg-${THORVG_VERSION}.tar.xz" \
+            "https://github.com/thorvg/thorvg/releases/download/v${THORVG_VERSION}/thorvg-${THORVG_VERSION}.tar.xz"
+          tar -xJf "src/thorvg-${THORVG_VERSION}.tar.xz" -C src
+          patch -Np1 -d "src/thorvg-${THORVG_VERSION}" < thorvg.diff
+
+      - name: Build portable distribution
+        env:
+          BLENDER_SRC: ${{ github.workspace }}/src/blender-3744940972df435f7006b3df368e88069c03c223
+          THORVG_SRC: ${{ github.workspace }}/src/thorvg-1.0.3
+        run: ./build-portable.sh dist
+
+      - name: Smoke test (portable)
+        run: |
+          tar -xf dist/blender-5.4.0-alpha-linux-x64-vulkan.tar.xz -C dist
+          dist/blender-5.4.0-alpha-linux-x64-vulkan/blender --background --factory-startup \
+            --python-expr "import _cycles; print('CYCLES_DEVICE_TYPES', _cycles.get_device_types())"
+
+      - name: Upload portable tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-vulkan-portable
+          path: dist/blender-5.4.0-alpha-linux-x64-vulkan.tar.zst
+          if-no-files-found: error
