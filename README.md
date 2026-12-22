@@ -26,28 +26,38 @@ Blender tree and wires it into Blender's Cycles bridge (CMake option
 
 ## Files
 
-- `PKGBUILD` — Arch Linux package build (makepkg) with the Vulkan backend.
 - `lfs-fetch.sh` — fetches the Git LFS assets Blender needs at runtime from
   projects.blender.org (GitHub's LFS endpoint has no objects for this mirror).
 - `thorvg.diff` — Blender's patch for ThorVG (not in the Arch repos; built statically).
 - `cycles-vulkan.patch` — combined Blender + Cycles Vulkan backend patch.
-- `build-portable.sh` — builds a self-contained portable tarball distribution.
-- `.github/workflows/build.yml` — CI building the Arch package and the portable tarball.
+- `build-portable.sh` — builds a self-contained portable tarball distribution
+  (`blender-5.4.0-alpha-linux-x64-vulkan.tar.zst`).
+- `.github/workflows/build.yml` — CI building the portable tarball.
 
-## Local Arch build
+## Local build
+
+Use the portable distribution (CI artifact `blender-vulkan-portable`):
 
 ```sh
-makepkg -s --noconfirm
-# then:
-sudo pacman -U blender-vulkan-git-*.pkg.tar.zst
+tar --zstd -xf blender-5.4.0-alpha-linux-x64-vulkan.tar.zst
+./blender-5.4.0-alpha-linux-x64-vulkan/blender
+```
+
+To build it locally, prepare the sources as in `.github/workflows/build.yml`
+and run:
+
+```sh
+./build-portable.sh dist
 ```
 
 The build needs ~30 GB disk and ~12 GB RAM; a 12-core machine takes ~10 minutes.
 
+An Arch `PKGBUILD` can wrap a released tarball if a package is wanted.
+
 ### Run
 
 ```sh
-blender --cycles-device VULKAN --background hello.blend -o /tmp/out -f 1
+./blender-5.4.0-alpha-linux-x64-vulkan/blender --cycles-device VULKAN --background hello.blend -o /tmp/out -f 1
 ```
 
 or in the UI: Preferences -> Add-ons -> Cycles -> Compute Device Type -> **Vulkan**,
@@ -62,11 +72,9 @@ blender --background --debug-cycles --python-expr \
 
 ## CI
 
-`.github/workflows/build.yml` has two jobs (both in an `archlinux:base-devel` container):
-
-- `arch-package` — runs `makepkg` and uploads `blender-vulkan-git-*.pkg.tar.zst`.
-- `portable-tarball` — runs `build-portable.sh` and uploads
-  `blender-5.4.0-alpha-linux-x64-vulkan.tar.xz`.
+`.github/workflows/build.yml` has one job (in an `archlinux:base-devel` container):
+`portable-tarball` runs `build-portable.sh` and uploads
+`blender-5.4.0-alpha-linux-x64-vulkan.tar.zst`.
 
 ## Notes
 

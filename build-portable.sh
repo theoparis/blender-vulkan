@@ -6,7 +6,7 @@
 #   output_dir defaults to ./dist
 #
 # Requires a prepared Blender source tree (Blender pinned commit + cycles-vulkan.patch
-# applied + LFS assets fetched), see PKGBUILD's prepare() or the GitHub Actions workflow.
+# applied + LFS assets fetched), see .github/workflows/build.yml.
 #
 # Environment:
 #   BLENDER_SRC   path to prepared Blender source tree (default: src/blender-<commit>)
@@ -25,7 +25,7 @@ dist_name="blender-5.4.0-alpha-linux-x64-vulkan"
 
 if [ ! -d "$blender_src/intern/cycles/device/vulkan" ]; then
   echo "error: prepared Blender source with Vulkan backend not found at: $blender_src" >&2
-  echo "       run makepkg prepare (or see build-portable.sh in the workflow) first" >&2
+  echo "       see .github/workflows/build.yml for how the source tree is prepared" >&2
   exit 1
 fi
 if [ ! -d "$thorvg_src" ]; then
@@ -33,7 +33,12 @@ if [ ! -d "$thorvg_src" ]; then
   exit 1
 fi
 
+# Meson/CMake require absolute paths for prefix/source dirs; resolve relative
+# arguments (e.g. `./build-portable.sh dist`) before passing them on.
 mkdir -p "$out_dir"
+out_dir="$(cd "$out_dir" && pwd)"
+blender_src="$(cd "$blender_src" && pwd)"
+thorvg_src="$(cd "$thorvg_src" && pwd)"
 
 # 1. Build static ThorVG (svg loader only), matching Blender's build_environment.
 thorvg_prefix="${out_dir}/thorvg-install"

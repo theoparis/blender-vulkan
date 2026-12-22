@@ -31,10 +31,10 @@ jobs:
             llvm clang eigen boost glslang vulkan-headers vulkan-icd-loader shaderc spirv-tools \
             alembic embree expat ffmpeg fftw fmt freetype2 glew imath libharu \
             libjpeg-turbo libpng libspnav libtiff libwebp libx11 libxfixes libxi \
-            libxkbcommon libxrender libxxf86vm manifold materialx onetbb openal \
+            libxkbcommon libxrender libxxf86vm manifold materialx onetbb \
             opencolorio openexr openimagedenoise openimageio openjpeg2 openpgl \
             openshadinglanguage opensubdiv openvdb potrace pugixml pystring usd \
-            wayland-protocols yaml-cpp mesa \
+            wayland-protocols yaml-cpp mesa zstd \
             libpulse jack2 pipewire ffmpeg
 
       - name: Prepare sources (pinned Blender + Vulkan patch + LFS assets + ThorVG)
@@ -59,7 +59,7 @@ jobs:
 
       - name: Smoke test (portable)
         run: |
-          tar -xf dist/blender-5.4.0-alpha-linux-x64-vulkan.tar.xz -C dist
+          tar --zstd -xf dist/blender-5.4.0-alpha-linux-x64-vulkan.tar.zst -C dist
           dist/blender-5.4.0-alpha-linux-x64-vulkan/blender --background --factory-startup \
             --python-expr "import _cycles; print('CYCLES_DEVICE_TYPES', _cycles.get_device_types())"
 
